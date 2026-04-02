@@ -1,0 +1,13 @@
+version: '3.8'
+services:
+  agent:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./indexes:/app/indexes
+      - ./data:/app/data
+      - ./eval:/app/eval
+    env_file:
+      - .env
+    restart: unless-stopped

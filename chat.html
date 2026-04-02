@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>建筑规范 Agent</title>
+<style>
+:root {
+  --bg: #1a1a2e;
+  --bg2: #16213e;
+  --bg3: #0f3460;
+  --text: #e0e0e0;
+  --text2: #a0a0b0;
+  --accent: #00b4d8;
+  --accent2: #0077b6;
+  --user-bg: #0f3460;
+  --bot-bg: #1e2a3a;
+  --border: #2a2a4a;
+  --error: #e74c3c;
+  --success: #2ecc71;
+  --warn: #f39c12;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* header */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+}
+.header h1 {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.status {
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--error);
+}
+.status-dot.ok { background: var(--success); }
+.status-dot.checking { background: var(--warn); }
+.btn-clear {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--text2);
+  padding: 4px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+}
+.btn-clear:hover { border-color: var(--error); color: var(--error); }
+
+/* messages */
+.messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.msg {
+  max-width: 80%;
+  padding: 10px 14px;
+  border-radius: 10px;
+  line-height: 1.6;
+  font-size: 14px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.msg-user {
+  align-self: flex-end;
+  background: var(--user-bg);
+  border: 1px solid var(--bg3);
+}
+.msg-bot {
+  align-self: flex-start;
+  background: var(--bot-bg);
+  border: 1px solid var(--border);
+}
+.msg-meta {
+  font-size: 11px;
+  color: var(--text2);
+  margin-top: 4px;
+}
+.msg-error {
+  align-self: center;
+  background: none;
+  color: var(--error);
+  font-size: 13px;
+}
+.msg-loading {
+  align-self: flex-start;
+  background: var(--bot-bg);
+  border: 1px solid var(--border);
+  color: var(--text2);
+  font-size: 13px;
+}
+
+/* quick questions */
+.quick-bar {
+  padding: 8px 20px;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border);
+  background: var(--bg2);
+}
+.quick-btn {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text2);
+  padding: 5px 12px;
+  border-radius: 14px;
+  cursor: pointer;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.quick-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* input */
+.input-area {
+  display: flex;
+  gap: 8px;
+  padding: 12px 20px;
+  background: var(--bg2);
+  border-top: 1px solid var(--border);
+}
+.input-area textarea {
+  flex: 1;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: inherit;
+  resize: none;
+  min-height: 42px;
+  max-height: 120px;
+  line-height: 1.5;
+}
+.input-area textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.input-area textarea::placeholder { color: var(--text2); }
+.btn-send {
+  background: var(--accent);
+  border: none;
+  color: #fff;
+  padding: 0 20px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+.btn-send:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.btn-send:hover:not(:disabled) { background: var(--accent2); }
+
+/* scrollbar */
+.messages::-webkit-scrollbar { width: 6px; }
+.messages::-webkit-scrollbar-track { background: transparent; }
+.messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>建筑规范 Agent</h1>
+  <div class="header-right">
+    <div class="status">
+      <div class="status-dot checking" id="statusDot"></div>
+      <span id="statusText">检测中...</span>
+    </div>
+    <button class="btn-clear" onclick="clearSession()">清除对话</button>
+  </div>
+</div>
+
+<div class="messages" id="messages">
+  <div class="msg msg-bot">你好！我是建筑规范咨询 Agent，可以回答建筑设计、消防、结构等规范问题。请输入您的问题，或点击下方快捷问题开始。</div>
+</div>
+
+<div class="quick-bar" id="quickBar">
+  <button class="quick-btn" onclick="sendQuick(this)">高层建筑的定义是什么？</button>
+  <button class="quick-btn" onclick="sendQuick(this)">防火间距有什么要求？</button>
+  <button class="quick-btn" onclick="sendQuick(this)">综合医院急诊部设计要求</button>
+  <button class="quick-btn" onclick="sendQuick(this)">GB55001 是最新版本吗？</button>
+</div>
+
+<div class="input-area">
+  <textarea id="input" rows="1" placeholder="输入问题... (Enter 发送, Shift+Enter 换行)" autofocus></textarea>
+  <button class="btn-send" id="btnSend" onclick="send()">发送</button>
+</div>
+
+<script>
+const API = 'http://localhost:8000';
+const sessionId = 'chat_' + Date.now().toString(36);
+let sending = false;
+
+const msgBox = document.getElementById('messages');
+const input = document.getElementById('input');
+const btnSend = document.getElementById('btnSend');
+const statusDot = document.getElementById('statusDot');
+const statusText = document.getElementById('statusText');
+
+// auto-resize textarea
+input.addEventListener('input', () => {
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight, 120) + 'px';
+});
+
+// Enter to send, Shift+Enter for newline
+input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    send();
+  }
+});
+
+// health check
+async function checkHealth() {
+  try {
+    const r = await fetch(API + '/health', { signal: AbortSignal.timeout(3000) });
+    if (r.ok) {
+      statusDot.className = 'status-dot ok';
+      statusText.textContent = '已连接';
+      return true;
+    }
+  } catch (e) {}
+  statusDot.className = 'status-dot';
+  statusText.textContent = '未连接';
+  return false;
+}
+
+// periodic health check
+checkHealth();
+setInterval(checkHealth, 10000);
+
+function addMsg(text, cls, meta) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + cls;
+  div.textContent = text;
+  if (meta) {
+    const m = document.createElement('div');
+    m.className = 'msg-meta';
+    m.textContent = meta;
+    div.appendChild(m);
+  }
+  msgBox.appendChild(div);
+  msgBox.scrollTop = msgBox.scrollHeight;
+  return div;
+}
+
+function removeEl(el) { if (el && el.parentNode) el.parentNode.removeChild(el); }
+
+async function send() {
+  const q = input.value.trim();
+  if (!q || sending) return;
+
+  sending = true;
+  btnSend.disabled = true;
+  input.value = '';
+  input.style.height = 'auto';
+
+  addMsg(q, 'msg-user');
+  const loading = addMsg('思考中...', 'msg-loading');
+
+  const t0 = performance.now();
+  try {
+    const r = await fetch(API + '/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: q, session_id: sessionId }),
+    });
+    const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
+    removeEl(loading);
+
+    if (!r.ok) {
+      const err = await r.text();
+      addMsg('请求失败: ' + r.status + ' ' + err, 'msg-error');
+    } else {
+      const data = await r.json();
+      addMsg(data.answer, 'msg-bot', '第 ' + data.turn + ' 轮 | ' + elapsed + 's');
+    }
+  } catch (e) {
+    removeEl(loading);
+    addMsg('网络错误: ' + e.message + '。请确认服务已启动 (uvicorn main:app --port 8000)', 'msg-error');
+  }
+  sending = false;
+  btnSend.disabled = false;
+  input.focus();
+}
+
+function sendQuick(btn) {
+  input.value = btn.textContent;
+  send();
+}
+
+async function clearSession() {
+  try {
+    await fetch(API + '/session/' + sessionId, { method: 'DELETE' });
+  } catch (e) {}
+  msgBox.innerHTML = '';
+  addMsg('对话已清除，可以开始新的对话。', 'msg-bot');
+}
+</script>
+</body>
+</html>
